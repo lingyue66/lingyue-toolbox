@@ -5,6 +5,18 @@
 ![platform](https://img.shields.io/badge/platform-Windows%2010%20%2F%2011-lightgrey)
 ![dotnet](https://img.shields.io/badge/.NET%20Framework-4.8-blue)
 ![license](https://img.shields.io/badge/license-MIT-green)
+![release](https://img.shields.io/github/v/release/lingyue66/lingyue-toolbox?style=flat-square)
+
+## 下载
+
+| 版本 | 文件 | 说明 |
+|---|---|---|
+| **安装包** | `灵岳工具箱-Setup-2.3.6.exe` | 向导安装，含开始菜单、桌面快捷方式（默认勾选）、可选开机自启、标准卸载 |
+| **绿色版** | `灵岳工具箱.exe` | 单文件约 90 KB，双击即用，不写入安装记录 |
+
+到 [Releases](https://github.com/lingyue66/lingyue-toolbox/releases/latest) 下载；校验值见同页 `SHA256SUMS.txt`。
+
+> 程序未做代码签名，首次运行可能出现 SmartScreen 提示，选「仍要运行」即可。
 
 ## 它解决什么
 
