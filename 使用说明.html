@@ -1,0 +1,186 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>灵岳工具箱 2.1 · 使用与扩展说明</title>
+<style>
+    :root {
+        --bg:#0f121a; --panel:#181e2a; --panel2:#1f2736; --line:#2d3748;
+        --text:#e8ecf4; --sub:#94a3b8; --accent:#38bdf8;
+        --good:#4ade80; --warn:#fbbf24; --bad:#f87171;
+        --brand:#e2231a; --brand2:#ffc300;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);
+        font:15px/1.75 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+        padding:48px 24px 80px}
+    .wrap{max-width:900px;margin:0 auto}
+    .hero{border-bottom:1px solid var(--line);padding-bottom:26px;margin-bottom:34px;display:flex;gap:16px;align-items:flex-start}
+    .logo{flex:0 0 34px;height:34px;margin-top:6px;border-radius:3px;
+        background:linear-gradient(90deg,var(--brand) 0 50%,var(--brand2) 50% 100%)}
+    h1{font-size:30px;margin:0 0 8px;letter-spacing:.5px}
+    h1 span{color:var(--accent)}
+    .hero p{color:var(--sub);margin:0}
+    h2{font-size:19px;margin:40px 0 14px;padding-left:12px;border-left:3px solid var(--accent)}
+    h3{font-size:16px;margin:22px 0 8px}
+    p{margin:10px 0}
+    ul,ol{margin:10px 0;padding-left:22px}
+    li{margin:6px 0}
+    code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+        padding:1px 6px;font-family:Consolas,monospace;font-size:13px;color:#bae6fd}
+    pre{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+        padding:14px 16px;overflow-x:auto;font-family:Consolas,monospace;
+        font-size:13px;line-height:1.6;color:#cbd5e1}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+    .card h3{margin:0 0 8px}
+    .step{display:flex;gap:14px;padding:13px 0;border-bottom:1px dashed var(--line)}
+    .step:last-child{border-bottom:none}
+    .num{flex:0 0 30px;height:30px;border-radius:50%;background:var(--accent);
+        color:#0b1a24;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:14px}
+    table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+    th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+    th{color:var(--sub);font-weight:600;background:var(--panel2)}
+    .ok{color:var(--good)} .warn{color:var(--warn)} .bad{color:var(--bad)}
+    .note{border-left:3px solid var(--warn);background:rgba(251,191,36,.07);
+        padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;font-size:14px}
+    .tip{border-left:3px solid var(--good);background:rgba(74,222,128,.06);
+        padding:12px 16px;border-radius:0 8px 8px 0;margin:16px 0;font-size:14px}
+    footer{margin-top:56px;padding-top:20px;border-top:1px solid var(--line);color:var(--sub);font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+    <div class="hero">
+        <div class="logo"></div>
+        <div>
+        <h1>灵岳<span>工具箱</span> 2.36</h1>
+        <p>一个外壳装多个工具。DNS 切换、网络体检、本机配置、内存清理、软件卸载与残留清理。</p>
+        </div>
+    </div>
+
+    <h2>它是什么</h2>
+    <p>以前是单功能的「DNS 管家」，现在改成工具箱结构：左边一列模块，右边是模块自己的界面。主窗口不认识任何具体功能，只认识「模块注册表」，所以以后每加一个功能，主界面不用动。</p>
+        <table>
+        <tr><th style="width:150px">模块</th><th>状态</th><th>作用</th></tr>
+        <tr><td>DNS 管家</td><td class="ok">已内置</td><td>公开 DNS 实测排序、一键切换主备、备份恢复、DoH</td></tr>
+        <tr><td>网络诊断</td><td class="ok">已内置</td><td>网关/公网延迟与丢包、DNS 解析实测、链路体检结论</td></tr>
+        <tr><td>本机配置</td><td class="ok">已内置</td><td>CPU、内存、显卡、磁盘余量、开机时长、网卡参数一览</td></tr>
+        <tr><td>内存清理</td><td class="ok">已内置</td><td>一键/深度释放进程工作集，看可用内存变化</td></tr>
+        <tr><td>软件清理</td><td class="ok">已内置</td><td>已装软件列表、调用官方卸载器、无效注册表条目与残留扫描</td></tr>
+        <tr><td>关于</td><td class="ok">已内置</td><td>版本、数据目录、备份目录入口、扩展说明</td></tr>
+    </table>
+
+    <h2>安装</h2>
+        <p>运行 <code>灵岳工具箱-Setup-2.3.6.exe</code>，向导会：</p>
+    <div class="card">
+        <div class="step"><div class="num">1</div><div><strong>请求一次 UAC</strong><p>装到 <code>C:\Program Files\灵岳工具箱</code>。</p></div></div>
+        <div class="step"><div class="num">2</div><div><strong>开始菜单 + 桌面快捷方式</strong><p><strong>桌面快捷方式默认勾选</strong>；不需要可以取消。</p></div></div>
+        <div class="step"><div class="num">3</div><div><strong>可选开机自启</strong><p>默认不勾。勾选后创建计划任务 <code>LingYueToolbox</code>（最高权限、登录触发），这样开机不会弹 UAC。</p></div></div>
+        <div class="step"><div class="num">4</div><div><strong>安装完成可立即启动</strong><p>卸载会自动删计划任务和程序目录，不删你的 DNS 备份。</p></div></div>
+    </div>
+
+    <h3>两种用法</h3>
+    <table>
+        <tr><th style="width:170px">方式</th><th>说明</th></tr>
+        <tr><td>安装包</td><td>完整安装，有开始菜单、桌面图标、卸载入口，适合长期用。</td></tr>
+        <tr><td>绿色版 <code>灵岳工具箱.exe</code></td><td>50 KB 单文件，双击即用（会自动请求提权），不改系统、不留安装记录。</td></tr>
+    </table>
+
+    <h2>内存清理模块</h2>
+    <p>列出占用内存最高的前 20 个进程。「一键清理」对占用超过 100 MB 的进程调用系统 API 释放工作集（被释放的内存并没有被销毁，需要时系统会自动调回）；「深度清理」把阈值降到 10 MB 扫所有进程，比较慢。</p>
+    <div class="tip">清理后可用内存增加多少是真实数字；释放工作集是安全操作，不会丢数据，但刚清理完的进程首次切回时会稍慢一点。</div>
+
+    <h2>软件清理模块</h2>
+    <ol>
+        <li><strong>卸载</strong>：选中软件点「卸载选中」，调它的官方卸载向导；跑完回到本工具。</li>
+        <li><strong>扫残留</strong>：选中已卸载的软件点「扫残留」，找同名文件夹、开始菜单快捷方式和指向已消失文件的注册表键；<em>软件仍在安装状态时会直接拒绝扫描</em>（避免把在装软件的文件当垃圾）。</li>
+        <li><strong>扫无效条目</strong>：全盘扫「卸载程序与安装目录都不存在」的孤儿注册表键（严格双条件，避免误伤微信这类卸载器路径过期的在装软件）。</li>
+        <li><strong>清除勾选</strong>：文件夹与快捷方式进回收站（可还原）；注册表键先导出 .reg 备份到 <code>backup\reg-*</code> 再删，需要管理员权限。</li>
+    </ol>
+    <div class="note">误删了怎么办：文件夹去回收站还原；注册表用 <code>reg import 备份文件</code> 还原（备份目录里每个 .reg 对应一次删除）。建议只勾自己确认过的条目。</div>
+
+    <h2>网络诊断模块</h2>
+    <ol>
+        <li>选好网卡（多网卡时可切换）。</li>
+        <li>点「一键体检」：网关 10 ping、公网 10 ping（阿里不通自动换腾讯）、DNS 解析 3 个域名。</li>
+        <li>看四项指标的颜色：绿=正常；黄=抖动偏大或丢包；红=不可达。</li>
+        <li>最后的「链路判定」给出结论：良好 / 注意（到路由器不稳或解析异常）/ 断网。</li>
+    </ol>
+    <p>也可以只点单项：只测网关、只测公网、只测解析。打 LOL 卡不卡，先看「网关延迟」这一格——它反映本机到路由器那段。</p>
+
+    <h2>本机配置模块</h2>
+    <p>一次看全：Windows 版本、开机时长、CPU、内存余量、显卡与显存、每个磁盘的剩余空间、各网卡参数。点「刷新」重新读取。显卡显存从注册表 QWORD 读（WMI 的字段是 32 位，≥4GB 的显卡读出来是错的）。</p>
+
+    <h2>DNS 模块怎么用</h2>
+    <ol>
+        <li>确认「目标网卡」是正在上网那块（如 <code>WLAN (#10)</code>）。</li>
+        <li>点「测速全部」：每个 DNS 做 3 次真实解析 + 1 次不存在域名探测，约 10–40 秒。</li>
+        <li>点「应用最快」：取评分最高且已勾选的两个地址，设为主备 DNS 并清缓存。</li>
+        <li>不满意点「恢复原 DNS」：回到切换前状态；原本自动获取的会还原成自动获取。</li>
+    </ol>
+
+    <table>
+        <tr><th style="width:130px">列</th><th>含义</th></tr>
+        <tr><td>平均 / 最小 ms</td><td>解析往返耗时；两者差距反映稳定性。</td></tr>
+        <tr><td>抖动 ms</td><td>最大减最小，抖动大时网页会一顿一顿。</td></tr>
+        <tr><td>成功率</td><td>3 次查询成功比例，低于 100% 说明有丢包。</td></tr>
+        <tr><td>劫持检测</td><td><span class="ok">正常</span> = 不存在域名正确返回 NXDOMAIN；<span class="bad">疑似劫持</span> = 返回了 IP；<span class="warn">未知</span> = 探测超时。</td></tr>
+        <tr><td>评分</td><td>100 分起扣：延迟最多 60、抖动最多 20、失败按比例 40、疑似劫持再 20。</td></tr>
+    </table>
+
+    <h2>数据放在哪</h2>
+    <pre>%LOCALAPPDATA%\DNSSwitcher\
+├─ backup\   每次切换前的 DNS 配置备份
+└─ data\     custom-dns.json 自定义地址池</pre>
+    <p>程序不联网上报任何数据；测速是直接向各 DNS 服务器发查询。</p>
+
+    <h2>怎么加一个新模块</h2>
+    <p>源码在 <code>src\</code>，外壳与模块完全解耦。三步：</p>
+    <pre>1) 新建 XxxControl.cs，继承 UserControl，写自己的界面
+2) 打开 Modules.cs，在 ModuleRegistry.All() 里加一行：
+   new ModuleDef("模块名", "一句话说明", delegate { return new XxxControl(); })
+3) 运行 src\build.ps1，自动重出 exe 和安装包</pre>
+    <p>左侧导航、选中样式、切换逻辑都是自动的，主窗口 <code>ToolboxForm.cs</code> 一行都不用改。</p>
+
+    <table>
+        <tr><th style="width:190px">文件</th><th>负责</th><th>常见改动</th></tr>
+        <tr><td><code>Theme.cs</code></td><td>配色与字体</td><td>换主色、统一按钮样式，所有模块跟着变</td></tr>
+        <tr><td><code>ToolboxForm.cs</code></td><td>外壳：导航 + 内容区</td><td>改导航宽度、加顶部按钮、加状态栏</td></tr>
+        <tr><td><code>Modules.cs</code></td><td>模块注册表 + 关于页</td><td>加模块、改模块说明</td></tr>
+        <tr><td><code>DnsModuleControl.cs</code></td><td>DNS 模块界面</td><td>加按钮、加标签页</td></tr>
+        <tr><td><code>DnsPool.cs</code></td><td>DNS 候选清单</td><td>加一行就多一个服务商</td></tr>
+        <tr><td><code>DnsPacket.cs</code></td><td>报文构造/解析</td><td>加 AAAA、CNAME、DNS-over-TCP</td></tr>
+        <tr><td><code>DnsProbe.cs</code></td><td>测速与评分</td><td>改超时、加探测维度、换评分权重</td></tr>
+        <tr><td><code>AdapterService.cs</code></td><td>网卡与系统写入</td><td>多网卡批量、配置导入导出</td></tr>
+        <tr><td><code>AppPaths.cs</code></td><td>数据目录</td><td>改成便携版（数据跟 exe 走）只改这里</td></tr>
+        <tr><td><code>installer.iss</code></td><td>安装包</td><td>版本号、组件、快捷方式、语言</td></tr>
+    </table>
+
+    <div class="tip">示例：想加「网络诊断」模块——新建 <code>NetDiagControl.cs</code>，里面用 <code>Ping</code> 和 <code>DnsProbe</code> 做网关延迟与 DNS 可用性检测，再在注册表加一行即可。想加「定时测速」，在 DNS 模块里挂一个 <code>Timer</code> 调 <code>DnsProbe.Measure</code>，结果写 JSON。</div>
+
+    <h3>命令行直达模块</h3>
+    <p>支持 <code>--module</code> 参数，方便做桌面快捷方式或计划任务：</p>
+    <pre>灵岳工具箱.exe --module 关于</pre>
+
+    <h2>常见问题</h2>
+    <ul>
+        <li><strong>双击没反应</strong>：需要管理员，请在 UAC 点「是」。</li>
+        <li><strong>切换后网页打不开、QQ 能用</strong>：点「清缓存」，或 <code>ipconfig /flushdns</code>。</li>
+        <li><strong>完全上不了网</strong>：点「恢复原 DNS」；再不行把网卡 IPv4 DNS 改回「自动获得」。</li>
+        <li><strong>IPv6 全超时</strong>：本机没有 IPv6 出口，正常，这两条默认也没勾选。</li>
+        <li><strong>SmartScreen 提示未知发布者</strong>：exe 未做代码签名（证书需付费），选「仍要运行」；介意就自己用 <code>build.ps1</code> 从源码编译。</li>
+        <li><strong>每次启动都弹 UAC</strong>：改 DNS 必须提权，绕不开；不想每次点就勾选开机自启（计划任务方式）。</li>
+    </ul>
+
+    <div class="note">换 DNS 只影响“输入网址到开始连接”这一段，不提升下载带宽。带宽和延迟问题得从线路、路由器、网卡下手。</div>
+
+    <footer>
+        灵岳工具箱 2.1 · 灵岳 · 原生 C#（.NET Framework 4.8，Windows 10/11 自带）<br>
+        源码目录：<code>src\</code> · 一键编译：<code>src\build.ps1</code> · 模块注册：<code>src\Modules.cs</code>
+    </footer>
+
+</div>
+</body>
+</html>

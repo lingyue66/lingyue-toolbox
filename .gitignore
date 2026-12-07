@@ -1,0 +1,9 @@
+# 编译产物与本地杂项，不纳入版本库
+dist/
+legacy/
+src/_archive/
+*.log
+*.user
+selftest.txt
+backup/
+.temp/
