@@ -11,8 +11,8 @@
 
 | 版本 | 文件 | 说明 |
 |---|---|---|
-| **安装包** | `灵岳工具箱-Setup-2.3.6.exe` | 向导安装，含开始菜单、桌面快捷方式（默认勾选）、可选开机自启、标准卸载 |
-| **绿色版** | `灵岳工具箱.exe` | 单文件约 90 KB，双击即用，不写入安装记录 |
+| **安装包** | `LingYue-Toolbox-Setup-2.3.6.exe` | 向导安装，含开始菜单、桌面快捷方式（默认勾选）、可选开机自启、标准卸载 |
+| **绿色版** | `LingYue-Toolbox-2.3.6-portable.exe` | 单文件约 90 KB，双击即用，不写入安装记录 |
 
 到 [Releases](https://github.com/lingyue66/lingyue-toolbox/releases/latest) 下载；校验值见同页 `SHA256SUMS.txt`。
 
@@ -49,7 +49,7 @@ powershell -ExecutionPolicy Bypass -File src\build.ps1
 
 产物在 `dist\`：
 
-- `灵岳工具箱.exe` —— 绿色单文件
+- `LingYue-Toolbox-2.3.6-portable.exe` —— 绿色单文件
 - `灵岳工具箱-Setup-x.y.z.exe` —— 安装包（需本机装有 Inno Setup 6 并配置 `src\build.ps1` 里的 `ISCC.exe` 路径；未装则只出 exe）
 
 ## 目录结构
