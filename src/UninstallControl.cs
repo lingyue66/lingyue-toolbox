@@ -39,13 +39,6 @@ namespace DnsKeeper
             public string HiveKey = "HKLM";   // HKLM / HKCU
         }
 
-        private class QueueItem
-        {
-            public string Kind;       // 注册表条目 / 文件夹 / 快捷方式
-            public string Path;
-            public string Detail;
-        }
-
         public UninstallControl()
         {
             BackColor = Theme.Bg;

@@ -55,7 +55,7 @@
     <div class="hero">
         <div class="logo"></div>
         <div>
-        <h1>灵岳<span>工具箱</span> 2.36</h1>
+        <h1>灵岳<span>工具箱</span> 2.40</h1>
         <p>一个外壳装多个工具。DNS 切换、网络体检、本机配置、内存清理、软件卸载与残留清理。</p>
         </div>
     </div>
@@ -69,11 +69,18 @@
         <tr><td>本机配置</td><td class="ok">已内置</td><td>CPU、内存、显卡、磁盘余量、开机时长、网卡参数一览</td></tr>
         <tr><td>内存清理</td><td class="ok">已内置</td><td>一键/深度释放进程工作集，看可用内存变化</td></tr>
         <tr><td>软件清理</td><td class="ok">已内置</td><td>已装软件列表、调用官方卸载器、无效注册表条目与残留扫描</td></tr>
+        <tr><td>网速测试</td><td class="ok">已内置</td><td>延迟 + 单线程 8MB 下载测速（多镜像自动降级）</td></tr>
+        <tr><td>处理器信息</td><td class="ok">已内置</td><td>CPU 规格缓存频率与实时占用率</td></tr>
+        <tr><td>显卡信息</td><td class="ok">已内置</td><td>GPU 驱动、显存（注册表 QWORD）、分辨率</td></tr>
+        <tr><td>显示器检测</td><td class="ok">已内置</td><td>分辨率、DPI 缩放、EDID 厂商/型号/尺寸</td></tr>
+        <tr><td>磁盘检测</td><td class="ok">已内置</td><td>型号容量接口介质、4K 对齐、SMART、卷空间</td></tr>
+        <tr><td>电池信息</td><td class="ok">已内置</td><td>设计/满充容量、健康度、循环次数（笔记本）</td></tr>
+        <tr><td>万年历</td><td class="ok">已内置</td><td>农历、干支生肖、公历农历节日、月视图</td></tr>
         <tr><td>关于</td><td class="ok">已内置</td><td>版本、数据目录、备份目录入口、扩展说明</td></tr>
     </table>
 
     <h2>安装</h2>
-        <p>运行 <code>灵岳工具箱-Setup-2.3.6.exe</code>，向导会：</p>
+        <p>运行 <code>灵岳工具箱-Setup-2.4.0.exe</code>，向导会：</p>
     <div class="card">
         <div class="step"><div class="num">1</div><div><strong>请求一次 UAC</strong><p>装到 <code>C:\Program Files\灵岳工具箱</code>。</p></div></div>
         <div class="step"><div class="num">2</div><div><strong>开始菜单 + 桌面快捷方式</strong><p><strong>桌面快捷方式默认勾选</strong>；不需要可以取消。</p></div></div>
@@ -100,6 +107,26 @@
         <li><strong>清除勾选</strong>：文件夹与快捷方式进回收站（可还原）；注册表键先导出 .reg 备份到 <code>backup\reg-*</code> 再删，需要管理员权限。</li>
     </ol>
     <div class="note">误删了怎么办：文件夹去回收站还原；注册表用 <code>reg import 备份文件</code> 还原（备份目录里每个 .reg 对应一次删除）。建议只勾自己确认过的条目。</div>
+
+    <h2>网速测试模块</h2>
+    <ol>
+        <li>点「开始测试」：先测三个公共 DNS 的延迟（每个 4 次 ping），再单线程下载 8MB 大文件计速率。</li>
+        <li>下载源为阿里/清华/中科大镜像，一个连不上会自动换下一个。</li>
+        <li>结果为单线程裸速率；多线程下载（下载工具）实际可达更高。</li>
+    </ol>
+
+    <h2>硬件检测模块（处理器 / 显卡 / 显示器 / 磁盘 / 电池）</h2>
+    <p>五个信息页均来自 Windows 自带的 WMI 与注册表，只读、不装驱动。点「刷新」重新读取。</p>
+    <ul>
+        <li><strong>处理器</strong>：型号、核心线程、频率、L2/L3 缓存 + 每秒刷新的实时占用率</li>
+        <li><strong>显卡</strong>：驱动版本日期、当前模式；显存从注册表 QWORD 读取（WMI 的 32 位字段对 ≥4GB 显卡会溢出）</li>
+        <li><strong>显示器</strong>：每屏分辨率与 DPI 缩放；EDID 解析出厂商代码、产品代号、对角尺寸、生产年周、型号名与序列号</li>
+        <li><strong>磁盘</strong>：型号容量接口介质（NVMe 判固态）、分区 4K/1MB 对齐、SMART 预测、卷剩余空间</li>
+        <li><strong>电池</strong>（笔记本）：设计容量 vs 满充容量算损耗、循环次数、充放电状态；台式机显示"未检测到"</li>
+    </ul>
+
+    <h2>万年历模块</h2>
+    <p>月视图（周一起始）：每日显示农历日序与节日，初一显示月名；公历农历节日高亮；头部显示干支年与生肖；「上月 / 下月 / 回到今天」切换。农历换算数据表覆盖 1900–3000 年，提取自 MIT 许可的 calendar.js 并经春节锚点校验。</p>
 
     <h2>网络诊断模块</h2>
     <ol>

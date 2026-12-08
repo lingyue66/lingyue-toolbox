@@ -18,9 +18,12 @@ namespace DnsKeeper
         private Panel header, navPanel, content;
         private ListBox nav;
         private Label lblVersion;
+        private NotifyIcon tray;
+        private ContextMenuStrip trayMenu;
 
         private List<ModuleDef> modules = new List<ModuleDef>();
         private Dictionary<int, Control> cache = new Dictionary<int, Control>();
+        private bool realClose = false;   // 区分「最小化到托盘」与真退出
 
         public ToolboxForm()
         {
@@ -42,10 +45,15 @@ namespace DnsKeeper
                 wa.X + Math.Max(0, (wa.Width - w0) / 2),
                 wa.Y + Math.Max(0, (wa.Height - h0) / 2));
 
+            // 窗口位置/尺寸记忆：存在 window.json 就恢复（仍不记忆最大化态）
+            RestoreWindowPos(wa);
+
             LoadModules();
             LayoutChildren();
+            BuildTray();
 
-            if (nav.Items.Count > 0) nav.SelectedIndex = 0;
+            // 首项是分组标题行，选第一个真模块
+            if (modules.Count > 0) nav.SelectedIndex = ModuleToNavIndex(0);
         }
 
         /// <summary>按名称直达某个模块（供命令行参数 / 快捷方式使用）。</summary>
@@ -57,7 +65,7 @@ namespace DnsKeeper
                 var m = modules[i];
                 if (m.Title == title || m.Title.StartsWith(title))
                 {
-                    nav.SelectedIndex = i;
+                    nav.SelectedIndex = ModuleToNavIndex(i);
                     return true;
                 }
             }
@@ -91,7 +99,7 @@ namespace DnsKeeper
             header.Controls.Add(sub);
 
             lblVersion = new Label();
-            lblVersion.Text = "v2.3.6";
+            lblVersion.Text = "v2.4.1";
             lblVersion.Font = Theme.Small;
             lblVersion.ForeColor = Theme.Sub;
             lblVersion.TextAlign = ContentAlignment.MiddleRight;
@@ -103,16 +111,21 @@ namespace DnsKeeper
             Controls.Add(navPanel);
 
             nav = new ListBox();
-            nav.DrawMode = DrawMode.OwnerDrawFixed;
+            nav.DrawMode = DrawMode.OwnerDrawVariable;
             nav.ItemHeight = 58;
             nav.BorderStyle = BorderStyle.None;
             nav.BackColor = Theme.Panel;
             nav.ForeColor = Theme.Text;
             nav.Font = Theme.Body;
             nav.DrawItem += Nav_DrawItem;
+            nav.MeasureItem += Nav_MeasureItem;
             nav.SelectedIndexChanged += delegate
             {
-                if (nav.SelectedIndex >= 0) ShowModule(nav.SelectedIndex);
+                if (nav.SelectedIndex >= 0)
+                {
+                    int idx = NavIndexToModule(nav.SelectedIndex);
+                    if (idx >= 0) ShowModule(idx);
+                }
             };
             navPanel.Controls.Add(nav);
 
@@ -125,13 +138,80 @@ namespace DnsKeeper
         {
             modules = ModuleRegistry.All();
             nav.BeginUpdate();
-            foreach (var m in modules) nav.Items.Add(m);
+            nav.Items.Clear();
+            string lastGroup = null;
+            foreach (var m in modules)
+            {
+                // 与前一项分组不同且分组名非空时，先插入一行分组标题
+                if (!string.IsNullOrEmpty(m.Group) && m.Group != lastGroup)
+                {
+                    nav.Items.Add(new NavGroupItem(m.Group));
+                    lastGroup = m.Group;
+                }
+                else if (string.IsNullOrEmpty(m.Group)) lastGroup = null;
+                nav.Items.Add(m);
+            }
             nav.EndUpdate();
+        }
+
+        /// <summary>导航占位类型：分组标题行。</summary>
+        private class NavGroupItem
+        {
+            public string Text;
+            public NavGroupItem(string text) { Text = text; }
+            public override string ToString() { return Text; }
+        }
+
+        /// <summary>导航列表位置 → 模块索引（跳过分组标题行）。</summary>
+        private int NavIndexToModule(int navIndex)
+        {
+            int moduleCount = -1;
+            for (int i = 0; i <= navIndex && i < nav.Items.Count; i++)
+            {
+                if (nav.Items[i] is ModuleDef) moduleCount++;
+            }
+            return moduleCount;
+        }
+
+        /// <summary>模块索引 → 导航列表位置；模块索引无效（点中分组行）返回 -1。</summary>
+        private int ModuleToNavIndex(int moduleIndex)
+        {
+            int mc = -1;
+            for (int i = 0; i < nav.Items.Count; i++)
+            {
+                if (nav.Items[i] is ModuleDef)
+                {
+                    mc++;
+                    if (mc == moduleIndex) return i;
+                }
+            }
+            return -1;
+        }
+
+        private void Nav_MeasureItem(object sender, MeasureItemEventArgs e)
+        {
+            if (e.Index < 0 || e.Index >= nav.Items.Count) return;
+            e.ItemHeight = nav.Items[e.Index] is NavGroupItem ? 24 : 58;
         }
 
         private void Nav_DrawItem(object sender, DrawItemEventArgs e)
         {
             if (e.Index < 0 || e.Index >= nav.Items.Count) return;
+
+            // 分组标题行：小字标题 + 下划线，不参与选中
+            var group = nav.Items[e.Index] as NavGroupItem;
+            if (group != null)
+            {
+                using (var bg = new SolidBrush(Theme.Panel))
+                    e.Graphics.FillRectangle(bg, e.Bounds);
+                TextRenderer.DrawText(e.Graphics, group.Text, Theme.Bold,
+                    new Rectangle(e.Bounds.X + 20, e.Bounds.Y + 8, e.Bounds.Width - 40, 16),
+                    Theme.Sub, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                using (var pen = new Pen(Theme.Line))
+                    e.Graphics.DrawLine(pen, e.Bounds.X + 20, e.Bounds.Bottom - 6, e.Bounds.Right - 12, e.Bounds.Bottom - 6);
+                return;
+            }
+
             var m = nav.Items[e.Index] as ModuleDef;
             if (m == null) return;
 
@@ -231,13 +311,131 @@ namespace DnsKeeper
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            // 窗口真正显示后按最终客户区重排一次，覆盖“构造期尺寸偏小”的情况
+            // 窗口真正显示后按最终客户区重排一次，覆盖"构造期尺寸偏小"的情况
             LayoutChildren();
             if (currentModule != null)
             {
                 var m = currentModule as IToolboxModule;
                 if (m != null) m.Relayout();
             }
+        }
+
+        // ================= 托盘 =================
+        private void BuildTray()
+        {
+            trayMenu = new ContextMenuStrip();
+            trayMenu.BackColor = Theme.Panel;
+            trayMenu.ForeColor = Theme.Text;
+
+            var miShow = new ToolStripMenuItem("显示主窗口");
+            miShow.Click += delegate { ShowFromTray(); };
+            trayMenu.Items.Add(miShow);
+
+            var miExit = new ToolStripMenuItem("退出");
+            miExit.Click += delegate
+            {
+                realClose = true;
+                Close();
+            };
+            trayMenu.Items.Add(miExit);
+
+            tray = new NotifyIcon();
+            tray.Text = "灵岳工具箱";
+            tray.Icon = MakeTrayIcon();
+            tray.ContextMenuStrip = trayMenu;
+            tray.Visible = true;
+            tray.MouseDoubleClick += delegate { ShowFromTray(); };
+        }
+
+        /// <summary>32×32 红黄双色块托盘图标（与 LOGO 一致，不依赖磁盘文件）。</summary>
+        private static Icon MakeTrayIcon()
+        {
+            try
+            {
+                using (var bmp = new Bitmap(32, 32))
+                {
+                    using (var g = Graphics.FromImage(bmp))
+                    using (var b1 = new SolidBrush(Theme.Brand))
+                    using (var b2 = new SolidBrush(Theme.BrandYellow))
+                    {
+                        g.FillRectangle(b1, 0, 0, 16, 32);
+                        g.FillRectangle(b2, 16, 0, 16, 32);
+                    }
+                    return Icon.FromHandle(bmp.GetHicon());
+                }
+            }
+            catch { return SystemIcons.Application; }
+        }
+
+        private void ShowFromTray()
+        {
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
+        /// <summary>点 X：隐藏到托盘继续常驻；托盘右键「退出」或双击图标恢复。</summary>
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (!realClose && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                tray.ShowBalloonTip(1200, "灵岳工具箱", "已最小化到托盘，双击图标恢复，右键可退出。",
+                    ToolTipIcon.Info);
+                return;
+            }
+            SaveWindowPos();
+            if (tray != null) { tray.Visible = false; tray.Dispose(); }
+            base.OnFormClosing(e);
+        }
+
+        // ================= 窗口位置记忆 =================
+        private static string WindowConfigFile
+        {
+            get { return System.IO.Path.Combine(AppPaths.Root, "window.json"); }
+        }
+
+        private void RestoreWindowPos(Rectangle wa)
+        {
+            try
+            {
+                if (!System.IO.File.Exists(WindowConfigFile)) return;
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                var d = ser.Deserialize<Dictionary<string, int>>(
+                    System.IO.File.ReadAllText(WindowConfigFile, System.Text.Encoding.UTF8));
+                int x, y, w, h;
+                if (d.TryGetValue("x", out x) && d.TryGetValue("y", out y) &&
+                    d.TryGetValue("w", out w) && d.TryGetValue("h", out h))
+                {
+                    // 尺寸钳制；坐标必须在可见屏幕范围内（防止记忆了已拔掉的副屏位置）
+                    if (w < 1000 || h < 640) return;
+                    w = Math.Min(w, Screen.PrimaryScreen.Bounds.Width);
+                    h = Math.Min(h, Screen.PrimaryScreen.Bounds.Height);
+                    var visible = Screen.FromPoint(new Point(x + w / 2, y + h / 2)).WorkingArea;
+                    if (x < visible.X - 40 || y < visible.Y - 40 ||
+                        x + w > visible.Right + 40 || y + h > visible.Bottom + 40) return;
+
+                    Size = new Size(w, h);
+                    Location = new Point(x, y);
+                }
+            }
+            catch { }
+        }
+
+        private void SaveWindowPos()
+        {
+            try
+            {
+                var d = new Dictionary<string, int>();
+                d["x"] = Location.X;
+                d["y"] = Location.Y;
+                d["w"] = Size.Width;
+                d["h"] = Size.Height;
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                System.IO.File.WriteAllText(WindowConfigFile, ser.Serialize(d), System.Text.Encoding.UTF8);
+            }
+            catch { }
         }
     }
 }

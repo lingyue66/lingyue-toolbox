@@ -3,7 +3,7 @@
 ; 修改版本号：改 MyAppVersion，然后重跑 build.ps1
 
 #define MyAppName "灵岳工具箱"
-#define MyAppVersion "2.3.6"
+#define MyAppVersion "2.4.1"
 #define MyAppPublisher "灵岳"
 #define MyAppExeName "灵岳工具箱.exe"
 
@@ -13,7 +13,7 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-VersionInfoVersion=2.3.6.0
+VersionInfoVersion=2.4.1.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription={#MyAppName} 安装程序
 VersionInfoProductName={#MyAppName}

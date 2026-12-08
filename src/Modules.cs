@@ -15,15 +15,17 @@ namespace DnsKeeper
         void Relayout();
     }
 
-    /// <summary>一个模块的声明：标题、副标题、构造函数。</summary>
+    /// <summary>一个模块的声明：分组、标题、副标题、构造函数。</summary>
     public class ModuleDef
     {
+        public string Group;
         public string Title;
         public string Subtitle;
         public Func<Control> Create;
 
-        public ModuleDef(string title, string subtitle, Func<Control> create)
+        public ModuleDef(string group, string title, string subtitle, Func<Control> create)
         {
+            Group = group;
             Title = title;
             Subtitle = subtitle;
             Create = create;
@@ -37,7 +39,8 @@ namespace DnsKeeper
 
     /// <summary>
     /// 模块注册表。新增功能只需两步：
-    /// 1) 新建一个 UserControl；2) 在 All() 里加一行。
+    /// 1) 新建一个 UserControl；2) 在 All() 里加一行（带上分组名）。
+    /// 分组顺序以出现先后为准，同组相邻的会自动归到同一分组标题下。
     /// </summary>
     public static class ModuleRegistry
     {
@@ -45,17 +48,31 @@ namespace DnsKeeper
         {
             return new List<ModuleDef>
             {
-                new ModuleDef("DNS 管家", "测速与一键切换",
+                new ModuleDef("网络", "DNS 管家", "测速与一键切换",
                     delegate { return new DnsModuleControl(); }),
-                new ModuleDef("网络诊断", "延迟丢包与解析实测",
+                new ModuleDef("网络", "网络诊断", "延迟丢包与解析实测",
                     delegate { return new NetDiagControl(); }),
-                new ModuleDef("本机配置", "CPU 内存磁盘一览",
+                new ModuleDef("网络", "网速测试", "下载速率与延迟",
+                    delegate { return new SpeedTestControl(); }),
+                new ModuleDef("硬件信息", "处理器信息", "CPU 规格与占用",
+                    delegate { return new CpuInfoControl(); }),
+                new ModuleDef("硬件信息", "显卡信息", "GPU 驱动与显存",
+                    delegate { return new GpuInfoControl(); }),
+                new ModuleDef("硬件信息", "显示器检测", "分辨率 DPI 与 EDID",
+                    delegate { return new DisplayInfoControl(); }),
+                new ModuleDef("硬件信息", "磁盘检测", "固态与分区健康",
+                    delegate { return new DiskInfoControl(); }),
+                new ModuleDef("硬件信息", "电池信息", "容量损耗与循环",
+                    delegate { return new BatteryInfoControl(); }),
+                new ModuleDef("硬件信息", "本机配置", "CPU 内存磁盘一览",
                     delegate { return new SysInfoControl(); }),
-                new ModuleDef("内存清理", "释放进程工作集",
+                new ModuleDef("清理维护", "内存清理", "释放进程工作集",
                     delegate { return new MemoryCleanControl(); }),
-                new ModuleDef("软件清理", "卸载与残留清理",
+                new ModuleDef("清理维护", "软件清理", "卸载与残留清理",
                     delegate { return new UninstallControl(); }),
-                new ModuleDef("关于", "版本与数据目录",
+                new ModuleDef("日历", "万年历", "农历节气与节日",
+                    delegate { return new CalendarControl(); }),
+                new ModuleDef("", "关于", "版本与数据目录",
                     delegate { return new AboutControl(); }),
             };
         }
@@ -72,7 +89,7 @@ namespace DnsKeeper
             var title = Theme.Label("灵岳工具箱", Theme.Title, Theme.Text, 28, 26);
             Controls.Add(title);
 
-            var ver = Theme.Label("版本 2.3.6  ·  Windows 10/11  ·  .NET Framework 4.8", Theme.Small, Theme.Sub, 30, 64);
+            var ver = Theme.Label("版本 2.4.1  ·  Windows 10/11  ·  .NET Framework 4.8", Theme.Small, Theme.Sub, 30, 64);
             Controls.Add(ver);
 
             var line = new Panel();

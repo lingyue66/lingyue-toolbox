@@ -34,6 +34,25 @@ namespace DnsKeeper
                 return;
             }
 
+            // --navdump：打印导航结构（分组+模块）后退出，用于发布前自动化验证
+            if (args.Length > 0 && string.Equals(args[0], "--navdump", StringComparison.OrdinalIgnoreCase))
+            {
+                var sb = new StringBuilder();
+                string last = null;
+                foreach (var m in ModuleRegistry.All())
+                {
+                    if (!string.IsNullOrEmpty(m.Group) && m.Group != last)
+                    {
+                        sb.AppendLine("## " + m.Group);
+                        last = m.Group;
+                    }
+                    sb.AppendLine("   " + m.Title);
+                }
+                File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "navdump.txt"),
+                    sb.ToString(), new UTF8Encoding(true));
+                return;
+            }
+
             // 让系统控件（滚动条、勾选框、下拉框）跟随深色模式
             TryEnableDarkControls();
 
