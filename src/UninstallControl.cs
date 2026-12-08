@@ -309,16 +309,51 @@ namespace DnsKeeper
             try
             {
                 var psi = ParseUninstallString(a.UninstallString);
-                using (var p = Process.Start(psi))
+                Process p = Process.Start(psi);
+                if (p != null)
                 {
-                    if (p != null)
+                    // 保存卸载前快照，退出后自动扫描残留
+                    var name = a.DisplayName;
+                    var saved = a;
+                    p.EnableRaisingEvents = true;
+                    p.Exited += delegate
                     {
-                        MessageBox.Show("卸载程序已启动。等它跑完后（窗口消失即完成），回来点「扫残留」。",
-                            "已启动卸载", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                        LoadApps();
-                    }
-                    else MessageBox.Show("启动卸载程序失败。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        // 卸载器常拉子进程收尾，父进程先退：轮询等注册表条目真正消失（最多约 20 秒）
+                        System.Threading.Timer poll = null;
+                        int[] polls = { 0 };
+                        poll = new System.Threading.Timer(delegate
+                        {
+                            bool gone = false;
+                            try
+                            {
+                                var hive = saved.HiveKey == "HKCU"
+                                    ? Microsoft.Win32.Registry.CurrentUser
+                                    : Microsoft.Win32.Registry.LocalMachine;
+                                gone = hive.OpenSubKey(saved.RegPath) == null;
+                            }
+                            catch { gone = true; }
+                            polls[0]++;
+                            if (gone || polls[0] >= 14)
+                            {
+                                try { if (poll != null) poll.Dispose(); } catch { }
+                                try
+                                {
+                                    BeginInvoke((MethodInvoker)delegate
+                                    {
+                                        LoadApps();
+                                        lblQueue.Text = "卸载完成，正在自动扫描 " + name + " 的残留…";
+                                        lblQueue.ForeColor = Theme.Sub;
+                                        ScanResidualCore(saved);
+                                    });
+                                }
+                                catch { }
+                            }
+                        }, null, 1500, 1500);
+                    };
+                    MessageBox.Show("卸载程序已启动。\n\n它跑完后会自动刷新列表并扫描残留，结果直接列在下方队列，无需手动操作。",
+                        "已启动卸载", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 }
+                else MessageBox.Show("启动卸载程序失败。", "错误", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             catch (Exception ex)
             {
@@ -373,6 +408,27 @@ namespace DnsKeeper
             busy = false;
         }
 
+        private enum LiveState { Installed, NotFound }
+
+        /// <summary>实时查文件系统判定软件是否仍安装（不依赖列表快照）。</summary>
+        private static LiveState FindLiveState(AppEntry a)
+        {
+            try
+            {
+                var uexe = string.IsNullOrEmpty(a.UninstallString) ? "" : ExtractExePath(a.UninstallString);
+                bool uexeExists = uexe.Length > 0 && File.Exists(uexe);
+                // 安装目录若存在但已被掏空（无 exe），视为已卸载（卸载器常留壳目录）
+                bool dirAlive = false;
+                if (!string.IsNullOrEmpty(a.InstallLoc) && Directory.Exists(a.InstallLoc))
+                {
+                    dirAlive = Directory.GetFiles(a.InstallLoc, "*.exe", System.IO.SearchOption.AllDirectories).Length > 0;
+                }
+                if (uexeExists || dirAlive) return LiveState.Installed;
+                return LiveState.NotFound;
+            }
+            catch { return LiveState.NotFound; }
+        }
+
         private static string ExtractExePath(string us)
         {
             var s = us.Trim();
@@ -393,20 +449,40 @@ namespace DnsKeeper
                 MessageBox.Show("先在列表里点选一个软件，再扫它的残留。", "未选择", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
+            ScanResidualCore(a);
+        }
 
-            // 保险栓：卸载器还在或安装目录还在 = 软件仍处于安装状态，
-            // 此时它自己的文件夹/快捷方式不是“残留”，扫出来必是误报，直接拒绝。
-            var uexe = string.IsNullOrEmpty(a.UninstallString) ? "" : ExtractExePath(a.UninstallString);
-            bool stillInstalled = (uexe.Length > 0 && File.Exists(uexe))
-                || (!string.IsNullOrEmpty(a.InstallLoc) && Directory.Exists(a.InstallLoc));
-            if (stillInstalled)
+        /// <summary>
+        /// 残留扫描核心：直接接收条目快照，不依赖列表选中。
+        /// 卸载后条目已从注册表消失时，自动扫描仍能拿卸载前的快照继续。
+        /// </summary>
+        private void ScanResidualCore(AppEntry a)
+        {
+            // 实时判安装状态：不用列表快照，重新查文件系统。
+            // 卸载刚完成时（注册表条目已删、目录已空）这里自然放行。
+            var live = FindLiveState(a);
+            if (live == LiveState.Installed)
             {
-                MessageBox.Show(
-                    a.DisplayName + " 看起来仍处于安装状态（卸载程序或安装目录还在）。\n\n" +
-                    "请先点「卸载选中」完成卸载，再回来扫残留；\n" +
-                    "直接对在装软件扫残留会把它的正常文件当垃圾。", "该软件仍在安装状态",
-                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
+                var choice = MessageBox.Show(
+                    a.DisplayName + " 看起来仍处于安装状态（卸载程序与安装目录都还在）。\n\n" +
+                    "· 若你还没卸载：先点「卸载选中」\n" +
+                    "· 若你已手动删除过文件：选「是」仍然扫描\n\n" +
+                    "选「否」重新检测，或「取消」退出。",
+                    "该软件仍在安装状态",
+                    MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+                if (choice == DialogResult.Cancel) return;
+                if (choice == DialogResult.No)
+                {
+                    // 重新检测：再查一次文件系统（不依赖列表选中）
+                    live = FindLiveState(a);
+                    if (live == LiveState.Installed)
+                    {
+                        MessageBox.Show("重新检测后它仍在安装状态，已中止扫描。", "仍在安装状态",
+                            MessageBoxButtons.OK, MessageBoxIcon.Stop);
+                        return;
+                    }
+                }
+                // Yes：用户确认文件已手动删过，继续扫
             }
 
             if (busy) return;

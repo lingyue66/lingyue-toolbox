@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
@@ -20,6 +21,8 @@ namespace DnsKeeper
         private Label lblVersion;
         private NotifyIcon tray;
         private ContextMenuStrip trayMenu;
+        private ToolStripMenuItem miTaskbar;
+        private TaskbarStrip taskbarStrip;
 
         private List<ModuleDef> modules = new List<ModuleDef>();
         private Dictionary<int, Control> cache = new Dictionary<int, Control>();
@@ -99,7 +102,7 @@ namespace DnsKeeper
             header.Controls.Add(sub);
 
             lblVersion = new Label();
-            lblVersion.Text = "v2.4.1";
+            lblVersion.Text = "v2.7.2";
             lblVersion.Font = Theme.Small;
             lblVersion.ForeColor = Theme.Sub;
             lblVersion.TextAlign = ContentAlignment.MiddleRight;
@@ -331,6 +334,14 @@ namespace DnsKeeper
             miShow.Click += delegate { ShowFromTray(); };
             trayMenu.Items.Add(miShow);
 
+            miTaskbar = new ToolStripMenuItem("任务栏显示网速");
+            miTaskbar.CheckOnClick = true;
+            miTaskbar.Checked = false;
+            miTaskbar.Click += delegate { ToggleTaskbarStrip(miTaskbar.Checked); };
+            trayMenu.Items.Add(miTaskbar);
+
+            trayMenu.Items.Add(new ToolStripSeparator());
+
             var miExit = new ToolStripMenuItem("退出");
             miExit.Click += delegate
             {
@@ -345,6 +356,188 @@ namespace DnsKeeper
             tray.ContextMenuStrip = trayMenu;
             tray.Visible = true;
             tray.MouseDoubleClick += delegate { ShowFromTray(); };
+
+            // 恢复上次的任务栏条开关
+            if (ReadTaskbarFlag()) ToggleTaskbarStrip(true);
+        }
+
+        private void ToggleTaskbarStrip(bool on)
+        {
+            try
+            {
+                if (on)
+                {
+                    if (taskbarStrip == null)
+                    {
+                        taskbarStrip = new TaskbarStrip();
+                        ApplyStripOptionsFromConfig();
+                        var n = PickActiveNic();
+                        taskbarStrip.TrackNic(n, n != null ? n.Name : "");
+                    }
+                    taskbarStrip.Start();
+                }
+                else if (taskbarStrip != null)
+                {
+                    taskbarStrip.Stop();
+                }
+                SaveTaskbarFlag(on);
+                if (miTaskbar != null) miTaskbar.Checked = on;
+            }
+            catch { }
+        }
+
+        /// <summary>从配置读任务栏条选项（位置/透明）。</summary>
+        private void ApplyStripOptionsFromConfig()
+        {
+            if (taskbarStrip == null) return;
+            var cfg = ConfigSnapshot();
+            taskbarStrip.Anchor = ReadBool(cfg, "stripTrayLeft", false) ? StripAnchor.TrayLeft : StripAnchor.LeftCorner;
+            taskbarStrip.Transparent = ReadBool(cfg, "stripTransparent", true);
+        }
+
+        /// <summary>供网络监控页调用的选项入口。</summary>
+        public void SetStripOptions(bool enabled, bool trayLeft, bool transparent)
+        {
+            try
+            {
+                var cfg = ConfigSnapshot();
+                cfg["taskbar"] = enabled;
+                cfg["stripTrayLeft"] = trayLeft;
+                cfg["stripTransparent"] = transparent;
+                WriteConfig(cfg);
+
+                if (!enabled)
+                {
+                    if (taskbarStrip != null) taskbarStrip.Stop();
+                    if (miTaskbar != null) miTaskbar.Checked = false;
+                    return;
+                }
+
+                if (taskbarStrip == null)
+                {
+                    taskbarStrip = new TaskbarStrip();
+                    var n = PickActiveNic();
+                    taskbarStrip.TrackNic(n, n != null ? n.Name : "");
+                }
+                taskbarStrip.Anchor = trayLeft ? StripAnchor.TrayLeft : StripAnchor.LeftCorner;
+                taskbarStrip.Transparent = transparent;
+                taskbarStrip.Start();
+                if (miTaskbar != null) miTaskbar.Checked = true;
+            }
+            catch { }
+        }
+
+        /// <summary>供网络监控页读取当前选项。</summary>
+        public void GetStripOptions(out bool enabled, out bool trayLeft, out bool transparent)
+        {
+            var cfg = ConfigSnapshot();
+            enabled = ReadBool(cfg, "taskbar", false);
+            trayLeft = ReadBool(cfg, "stripTrayLeft", false);
+            transparent = ReadBool(cfg, "stripTransparent", true);
+        }
+
+        private Dictionary<string, object> ConfigSnapshot()
+        {
+            try
+            {
+                string f = WindowConfigFile;
+                if (System.IO.File.Exists(f))
+                {
+                    var d = new System.Web.Script.Serialization.JavaScriptSerializer()
+                        .Deserialize<Dictionary<string, object>>(System.IO.File.ReadAllText(f, System.Text.Encoding.UTF8));
+                    if (d != null) return d;
+                }
+            }
+            catch { }
+            return new Dictionary<string, object>();
+        }
+
+        private static bool ReadBool(Dictionary<string, object> cfg, string key, bool def)
+        {
+            object v;
+            if (cfg != null && cfg.TryGetValue(key, out v) && v != null)
+            {
+                string s = Convert.ToString(v).ToLowerInvariant();
+                if (s == "true" || s == "1") return true;
+                if (s == "false" || s == "0") return false;
+            }
+            return def;
+        }
+
+        private void WriteConfig(Dictionary<string, object> cfg)
+        {
+            try
+            {
+                new System.Web.Script.Serialization.JavaScriptSerializer()
+                    .Serialize(cfg);
+                System.IO.File.WriteAllText(WindowConfigFile,
+                    new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(cfg),
+                    System.Text.Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        /// <summary>挑一个正在用的网卡给任务栏条采样。</summary>
+        private static System.Net.NetworkInformation.NetworkInterface PickActiveNic()
+        {
+            try
+            {
+                var list = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                    .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up
+                             && n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback)
+                    .ToList();
+                // 优先有默认网关的
+                var withGw = list.FirstOrDefault(n =>
+                {
+                    try { return n.GetIPProperties().GatewayAddresses.Count > 0; }
+                    catch { return false; }
+                });
+                return withGw ?? (list.Count > 0 ? list[0] : null);
+            }
+            catch { return null; }
+        }
+
+        private bool ReadTaskbarFlag()
+        {
+            try
+            {
+                string f = WindowConfigFile;
+                if (!System.IO.File.Exists(f)) return false;
+                var d = new System.Web.Script.Serialization.JavaScriptSerializer()
+                    .Deserialize<Dictionary<string, object>>(System.IO.File.ReadAllText(f, System.Text.Encoding.UTF8));
+                object v;
+                if (d != null && d.TryGetValue("taskbar", out v))
+                    return Convert.ToString(v) == "True" || Convert.ToString(v) == "true" || Convert.ToString(v) == "1";
+            }
+            catch { }
+            return false;
+        }
+
+        private void SaveTaskbarFlag(bool on)
+        {
+            try
+            {
+                string f = WindowConfigFile;
+                var ser = new System.Web.Script.Serialization.JavaScriptSerializer();
+                Dictionary<string, object> d = new Dictionary<string, object>();
+                if (System.IO.File.Exists(f))
+                {
+                    var old = ser.Deserialize<Dictionary<string, object>>(
+                        System.IO.File.ReadAllText(f, System.Text.Encoding.UTF8));
+                    if (old != null) d = old;
+                }
+                d["taskbar"] = on;
+                System.IO.File.WriteAllText(f, ser.Serialize(d), System.Text.Encoding.UTF8);
+            }
+            catch { }
+        }
+
+        /// <summary>网络监控模块的离线提醒入口。</summary>
+        public void NotifyOffline(string nicName)
+        {
+            if (tray == null || !tray.Visible) return;
+            tray.ShowBalloonTip(2500, "网络监控", nicName + " 已断开连接，请检查网线/Wi-Fi。",
+                ToolTipIcon.Warning);
         }
 
         /// <summary>32×32 红黄双色块托盘图标（与 LOGO 一致，不依赖磁盘文件）。</summary>
@@ -386,6 +579,11 @@ namespace DnsKeeper
                 return;
             }
             SaveWindowPos();
+            if (taskbarStrip != null)
+            {
+                try { taskbarStrip.Stop(); taskbarStrip.Dispose(); } catch { }
+                taskbarStrip = null;
+            }
             if (tray != null) { tray.Visible = false; tray.Dispose(); }
             base.OnFormClosing(e);
         }

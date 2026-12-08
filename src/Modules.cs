@@ -54,6 +54,8 @@ namespace DnsKeeper
                     delegate { return new NetDiagControl(); }),
                 new ModuleDef("网络", "网速测试", "下载速率与延迟",
                     delegate { return new SpeedTestControl(); }),
+                new ModuleDef("网络", "网络监控", "实时速率与流量统计",
+                    delegate { return new NetMonitorControl(); }),
                 new ModuleDef("硬件信息", "处理器信息", "CPU 规格与占用",
                     delegate { return new CpuInfoControl(); }),
                 new ModuleDef("硬件信息", "显卡信息", "GPU 驱动与显存",
@@ -89,7 +91,7 @@ namespace DnsKeeper
             var title = Theme.Label("灵岳工具箱", Theme.Title, Theme.Text, 28, 26);
             Controls.Add(title);
 
-            var ver = Theme.Label("版本 2.4.1  ·  Windows 10/11  ·  .NET Framework 4.8", Theme.Small, Theme.Sub, 30, 64);
+            var ver = Theme.Label("版本 2.7.2  ·  Windows 10/11  ·  .NET Framework 4.8", Theme.Small, Theme.Sub, 30, 64);
             Controls.Add(ver);
 
             var line = new Panel();
